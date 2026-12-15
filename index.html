@@ -691,19 +691,18 @@ b.addEventListener('click',e=>{e.stopPropagation();on=!on;try{localStorage.setIt
 document.addEventListener('visibilitychange',()=>{if(document.hidden)a.pause();else if(on)a.play().catch(()=>{})});
 addEventListener('pageshow',start);addEventListener('load',start);
 start();ui();a.addEventListener('pause',ui);a.addEventListener('play',ui);a.addEventListener('volumechange',ui)})();
-/* Más volumen para la música de fondo: ganancia por encima del 100% (BGM_GAIN: 1 = original, más = más fuerte).
+/* Más volumen para la música de fondo: ganancia por encima del 100% (BGM_GAIN: 1 = original; no pasar de ~3 o distorsiona).
    Solo se conecta al amplificador cuando el audio del navegador ya está activo, para que nunca quede en silencio. */
-(()=>{const BGM_GAIN=16,a=document.getElementById('bgm'),EV=['pointerdown','keydown','touchstart','click'];let c=null,done=false,busy=false;
+(()=>{const BGM_GAIN=2.5,a=document.getElementById('bgm'),EV=['pointerdown','keydown','touchstart','click'];let c=null,done=false,busy=false;
 const off=()=>{try{return localStorage.getItem('musOff')==='1'}catch(e){return false}};
 const boost=async()=>{if(done||busy)return;busy=true;
  try{const C=window.AudioContext||window.webkitAudioContext;if(!C){done=true;return}
   c=c||new C();await c.resume();
   if(c.state==='running'){
-   const src=c.createMediaElementSource(a),g=c.createGain(),lim=c.createDynamicsCompressor(),mk=c.createGain(),sh=c.createWaveShaper(),cv=new Float32Array(2048);
-   // Limitador suave: comprime los picos y un recorte tipo tanh evita la distorsión áspera aunque el volumen sea alto
-   for(let i=0;i<2048;i++)cv[i]=Math.tanh((i/1023.5-1)*1.2)/Math.tanh(1.2)*.98;
-   g.gain.value=BGM_GAIN;lim.threshold.value=-24;lim.knee.value=12;lim.ratio.value=20;lim.attack.value=.002;lim.release.value=.2;mk.gain.value=2;sh.curve=cv;sh.oversample='4x';
-   src.connect(g);g.connect(lim);lim.connect(mk);mk.connect(sh);sh.connect(c.destination);done=true;EV.forEach(e=>document.removeEventListener(e,boost,true));
+   const src=c.createMediaElementSource(a),g=c.createGain(),lim=c.createDynamicsCompressor();
+   // El pico del MP3 original es -9.7 dB: con ~2.5x queda justo bajo 0 dB sin recortar. Limitador suave de seguridad.
+      g.gain.value=BGM_GAIN;lim.threshold.value=-3;lim.knee.value=6;lim.ratio.value=12;lim.attack.value=.003;lim.release.value=.25;
+   src.connect(g);g.connect(lim);lim.connect(c.destination);done=true;EV.forEach(e=>document.removeEventListener(e,boost,true));
    if(!off()&&a.paused){a.muted=false;a.play().catch(()=>{})}}
  }catch(e){}finally{busy=false}};
 EV.forEach(e=>document.addEventListener(e,boost,true));
