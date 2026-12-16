@@ -170,7 +170,7 @@ small{font-size:.65em;font-weight:600;opacity:.7;margin-left:6px}input[type=chec
 </section>
 <section class="card">
 <h2><b>3</b>Convertir</h2>
-<p class="hint">Convierte personajes, sprites, notas, stage y música. Las opciones 4, 5 y 6 son opcionales: si las activas, se aplican al pulsar Convertir.</p>
+<p class="hint">Convierte personajes, sprites, notas, stage y música. Las opciones 4, 5, 6 y 7 son opcionales: si las activas, se aplican al pulsar Convertir.</p>
 <div id="st" style="margin:10px 0;font-weight:700;line-height:1.7"></div>
 <button id="b">Convertir</button><a hidden="" id="d">Descargar mod (.zip)</a><pre id="l">Elige un archivo para empezar.</pre>
 </section>
@@ -197,6 +197,13 @@ small{font-size:.65em;font-weight:600;opacity:.7;margin-left:6px}input[type=chec
 <p class="hint">Alternativa si el .lua no funciona: crea un events.json y una carpeta custom_events con los eventos necesarios (FMM_Cam, FMM_Zoom, FMM_CharAnim...), verificando cada evento antes. Se incluye en el mod al marcar la casilla y pulsar Convertir. No uses este junto con el apartado 5.</p>
 <label class="sw"><input type="checkbox" id="o6"> Incluir al convertir</label>
 
+</section>
+<section class="card">
+<h2><b>7</b>Cambios de stage y personaje <small>(opcional)</small></h2>
+<p class="hint">Detecta cuándo los eventos del mod cambian el escenario o un personaje a mitad de la canción y lo crea en data/canción/cambios.lua. Funciona solo o junto con el apartado 5 o 6.</p>
+<label class="sw"><input type="checkbox" id="o7"> Incluir al convertir</label>
+<p class="hint" style="margin-top:8px">Si un personaje no se detecta solo, indica abajo a quién reemplaza.</p>
+<div id="r7">Elige un archivo para ver los posibles relevos.</div>
 </section>
 </main>
 <main hidden="" id="creadores">
@@ -271,13 +278,19 @@ async function listObjects(file){
 // Selector de personajes: cada archivo muestra sus objetos para elegir jugador y oponente
 async function pickCharacters(files){
  const box=$('r');box.textContent=files.length?'':'Elige un archivo para ver sus objetos.';
+ const box7=$('r7');box7.textContent=files.length?'':'Elige un archivo para ver los posibles relevos.';
  for(const [i,file] of files.entries()){
   const fn=file.name.replace(/[<&]/g,'');
   try{const {os,n,nm:names,all,ic}=await listObjects(file),auto=detect(os,i=>n[i]),cl=t=>String(t).replace(/[<&]/g,''),nm=i=>i<0?'ninguno':`#${i} ${cl(names[i])}`;
    const opts=a=>`<option value="">Auto: ${nm(a)}</option>`+os.map((o,k)=>`<option value="${k}">#${k} ${cl(names[k])} (${n[k]} anim.)</option>`).join('');
    const d=document.createElement('details');d.open=true;d.className='';
    d.innerHTML=`<summary>${fn}</summary><p class="hint">Sprites del mod: ${all.map(a=>cl(a)+(ic.includes(a)?' (icono)':'')).join(', ')}</p>Jugador<select id="p${i}">${opts(auto.boyfriend)}</select>Oponente<select id="e${i}">${opts(auto.dad)}</select>Novia (GF)<select id="g${i}"><option value="">Ninguna (sin GF)</option>${os.map((o,k)=>`<option value="${k}">#${k} ${cl(names[k])} (${n[k]} anim.)</option>`).join('')}</select>`;
-   box.append(d)}catch(e){const d=document.createElement('div');d.textContent='No se pudieron leer los objetos de '+file.name;box.append(d)}
+   box.append(d);
+   const d7=document.createElement('details');d7.open=true;d7.innerHTML=`<summary>${fn}</summary>`;
+   os.forEach((o,k)=>{if(n[k]<2||ic.includes(o.spr))return;
+    const def=n[k]<5||o.strumLine==null?'':String(o.strumLine)=='0'?'boyfriend':String(o.strumLine)=='1'?'dad':'';
+    const row=document.createElement('div');row.innerHTML=`#${k} ${cl(names[k])}<select id="a${i}_${k}">${[['','No reemplaza a nadie'],['boyfriend','Reemplaza al jugador'],['dad','Reemplaza al oponente'],['girlfriend','Reemplaza a la GF']].map(([v,t])=>`<option value="${v}"${v==def?' selected':''}>${t}</option>`).join('')}</select>`;d7.append(row)});
+   box7.append(d7)}catch(e){const d=document.createElement('div');d.textContent='No se pudieron leer los objetos de '+file.name;box.append(d)}
  }
 }
 $('f').onchange=()=>pickCharacters([...$('f').files]);
@@ -294,8 +307,9 @@ async function toOgg(buf,q=3,prog){
 }
 const cpOn=()=>[...document.querySelectorAll('#cp input')].some(i=>(+i.value||0)!==0);
 const on=n=>n==4?cpOn():$('o'+n).checked;
-const st=()=>{$('st').innerHTML=[4,5,6].map(n=>`Opción ${n}: ${on(n)?'<span style="color:#7be0a4">Activada</span>':'<span style="color:#ff8a8a">Desactivada</span>'}`).join('<br>')};
+const st=()=>{$('st').innerHTML=[4,5,6,7].map(n=>`Opción ${n}: ${on(n)?'<span style="color:#7be0a4">Activada</span>':'<span style="color:#ff8a8a">Desactivada</span>'}`).join('<br>')};
 document.querySelectorAll('#cp input').forEach(i=>i.addEventListener('input',st));
+$('o7').onchange=()=>st();
 [5,6].forEach(n=>$('o'+n).onchange=()=>{if(n==5&&$('o5').checked)$('o6').checked=false;if(n==6&&$('o6').checked)$('o5').checked=false;st()});st();
 const go=(bt,dl,mode)=>$(bt).onclick=async()=>{
  const files=[...$('f').files];$('l').textContent='';$('d').hidden=true;
@@ -315,7 +329,7 @@ async function build(files,mode='main',dl='d'){
   log(`\n[${i+1}/${files.length}] ${file.name}`);
   try{
    // Cada canción se arma aparte y solo se agrega al pack si termina bien
-   const res=await convert(file,song,title,{p:$('p'+i)?.value,e:$('e'+i)?.value,g:$('g'+i)?.value,em:mode,o5:$('o5').checked,o6:$('o6').checked,cp:!cpOn()?null:{boyfriend:[0,1].map(k=>+$('cp'+'xy'[k]+'0').value||0),dad:[0,1].map(k=>+$('cp'+'xy'[k]+'1').value||0),girlfriend:[0,1].map(k=>+$('cp'+'xy'[k]+'2').value||0)}});
+   const res=await convert(file,song,title,{p:$('p'+i)?.value,e:$('e'+i)?.value,g:$('g'+i)?.value,em:mode,o5:$('o5').checked,o6:$('o6').checked,o7:$('o7').checked,alt:Object.fromEntries([...document.querySelectorAll(`[id^="a${i}_"]`)].map(x=>[x.id.split('_')[1],x.value])),cp:!cpOn()?null:{boyfriend:[0,1].map(k=>+$('cp'+'xy'[k]+'0').value||0),dad:[0,1].map(k=>+$('cp'+'xy'[k]+'1').value||0),girlfriend:[0,1].map(k=>+$('cp'+'xy'[k]+'2').value||0)}});
    for(const f of Object.values(res.m.files))if(!f.dir&&(!evOnly||isEv(f.name)))root.file(f.name,await f.async('uint8array'));
    songs.push([title,res.icon,[175,0,50]]);
   }catch(e){failed.push(file.name);log('No se pudo convertir: '+e.message)}
@@ -382,21 +396,70 @@ async function convert(file,song,title,opts={}){
  const nm=i=>i<0?'ninguno':`#${i} ${scene.objects[i].spr}`;log(`Jugador: ${nm(pick.boyfriend)} | Enemigo: ${nm(pick.dad)} | GF: ${nm(pick.girlfriend)}`);
  const tags=[],chars={},setup=[];let first=true;
  const q=v=>JSON.stringify(v),json=opts.em=='json'||(opts.em=='main'&&!!opts.o6),luaEv=opts.em=='lua'||(opts.em=='main'&&!!opts.o5);
+ // Apartado 7: relevos de personaje. Se simula la visibilidad de cada candidato a lo largo de la canción
+ const swapOn=!!opts.o7&&opts.em=='main',evs=[...ev.events].sort((a,b)=>a.time-b.time),groups={},member={},swaps=[];
+ if(swapOn){
+  const vis=[]; // cambios de visibilidad/opacidad en orden, incluidos los de action packs
+  const walk=(a,time,depth)=>{if(a.type=='RunActionPack'){if(depth<8)ev.action_packs[a.props.actionPack]?.actions.forEach(x=>walk(x,time,depth+1))}
+   else if(a.type=='ObjectVisibilitySet'||a.type=='ObjectOpacitySet')vis.push({time,o:+a.props.object,key:a.type=='ObjectVisibilitySet'?'v':'a',val:a.props.value})};
+  evs.forEach(e=>e.actions.forEach(a=>walk(a,e.time,0)));
+  const init=i=>({v:!!scene.objects[i].visible,a:+(scene.objects[i].opacity??1)}),shown=s=>s.v&&s.a>0;
+  const end=evs.length?evs[evs.length-1].time:0;
+  // Segundos en los que dos objetos se ven a la vez (si es mucho, es un dúo y no un relevo)
+  const overlap=(x,y)=>{const s={[x]:init(x),[y]:init(y)};let t=0,sum=0,k=0;
+   while(k<vis.length){const now=vis[k].time;if(shown(s[x])&&shown(s[y]))sum+=now-t;t=now;
+    while(k<vis.length&&vis[k].time==now){const c=vis[k++];if(s[c.o])s[c.o][c.key]=c.val}}
+   if(shown(s[x])&&shown(s[y]))sum+=end-t+2;return sum};
+  for(const role of ['boyfriend','dad','girlfriend']){
+   const base=pick[role];if(base<0)continue;
+   const list=[base];
+   for(const [k,r] of Object.entries(opts.alt||{})){const i=+k;
+    if(r!=role||!scene.objects[i]||Object.values(pick).includes(i)||member[i])continue;
+    if(!vis.some(c=>c.o==i||c.o==base))continue;
+    if(list.some(j=>overlap(i,j)>1)){log(`Relevos: #${i} se ve a la vez que otro personaje, se deja como sprite normal.`);continue}
+    list.push(i)}
+   if(list.length<2)continue;
+   groups[role]=list;list.forEach(i=>member[i]=role);
+   const s=Object.fromEntries(list.map(i=>[i,init(i)]));
+   let active=list.find(i=>shown(s[i]))??base,hidden=false,k=0;
+   const emit=(time,ms)=>{
+    const next=shown(s[active])?active:list.find(i=>shown(s[i]));
+    if(next!=null&&next!=active){active=next;swaps.push({time,ms,role,i:next})}
+    const h=next==null;if(h!=hidden){hidden=h;swaps.push({time,ms,role,hide:h})}
+    return active};
+   const timeline=[[-Infinity,active]];
+   if(active!=base)swaps.push({time:0,ms:-1e9,role,i:active});
+   emit(0,-1e9);
+   while(k<vis.length){const now=vis[k].time;
+    while(k<vis.length&&vis[k].time==now){const c=vis[k++];if(s[c.o])s[c.o][c.key]=c.val}
+    timeline.push([Math.round(now*1000),emit(now,Math.round(now*1000))])}
+   groups[role].at=ms=>timeline.reduce((r,[t,i])=>t<=ms?i:r,base);
+  }
+  if(!Object.keys(groups).length)log('Relevos: no se detectó ningún cambio de personaje.');
+ }
+ const alts=[];
+ // Crea el JSON, atlas e icono de un personaje
+ async function makeChar(o,role,id,position){
+  const sp=sprites[o.spr],p=place(o,o.transform[0]),a0=sp.anims[0],off=a=>[+((a.piv.x-a0.piv.x)*p.s).toFixed(2),+((a.piv.y-a0.piv.y)*p.sy).toFixed(2)];
+  const names=o.swap_poses_lr?['idle','singRIGHT','singDOWN','singUP','singLEFT','miss']:['idle','singLEFT','singDOWN','singUP','singRIGHT','miss'];
+  await atlas(sp,'images/characters/'+id,k=>names[k]||'extra'+k);
+  const list=[];
+  sp.anims.forEach((a,k)=>{const add=(anim,name)=>list.push({anim,name,fps:a.fps,loop:false,indices:[],offsets:off(a)});
+   if(k<5)add(names[k],names[k]);else if(k==5)['singLEFT','singDOWN','singUP','singRIGHT'].forEach(n=>add(n+'miss','miss'));else add('extra'+k,'extra'+k)});
+  const icon=role=='girlfriend'?null:sprites[(scene.icons||[])[role=='dad'?1:0]];
+  if(icon){const c=canvas(300,150),g=c.getContext('2d');[0,1].forEach(k=>{const a=icon.anims[k]||icon.anims[0],r=Math.min(1,150/a.w,150/a.h);const t=canvas(a.w,a.h);a.draw(t.getContext('2d'),0,0,0);g.drawImage(t,0,0,a.w,a.h,k*150+(150-a.w*r)/2,(150-a.h*r)/2,a.w*r,a.h*r)});m.file(`images/icons/icon-${id}.png`,await png(c))}
+  m.file(`characters/${id}.json`,JSON.stringify({animations:list,image:'characters/'+id,scale:p.s,sing_duration:4,healthicon:icon?id:'face',position,camera_position:opts.cp?.[role]||[0,0],flip_x:role=='boyfriend',no_antialiasing:!sp.aa,healthbar_colors:role=='dad'?[175,0,50]:[49,176,209],vocals_file:''},null,1));
+  return{id,x:p.x,y:p.y};
+ }
  for(let i=0;i<scene.objects.length;i++){
   const o=scene.objects[i],sp=sprites[o.spr],t=o.transform[0],p=place(o,t),a0=sp.anims[0];
   const role=i===pick.boyfriend?'boyfriend':i===pick.dad?'dad':i===pick.girlfriend?'girlfriend':null;let tag=role;
   const off=a=>[+((a.piv.x-a0.piv.x)*p.s).toFixed(2),+((a.piv.y-a0.piv.y)*p.sy).toFixed(2)];
   if(role&&!chars[role]){
    first=false;
-   const names=o.swap_poses_lr?['idle','singRIGHT','singDOWN','singUP','singLEFT','miss']:['idle','singLEFT','singDOWN','singUP','singRIGHT','miss'],id=song+'-'+sp.id+(role=='girlfriend'?'-gf':'');
-   await atlas(sp,'images/characters/'+id,k=>names[k]||'extra'+k);
-   const list=[];
-   sp.anims.forEach((a,k)=>{const add=(anim,name)=>list.push({anim,name,fps:a.fps,loop:false,indices:[],offsets:off(a)});
-    if(k<5)add(names[k],names[k]);else if(k==5)['singLEFT','singDOWN','singUP','singRIGHT'].forEach(n=>add(n+'miss','miss'));else add('extra'+k,'extra'+k)});
-   const icon=role=='girlfriend'?null:sprites[(scene.icons||[])[role=='dad'?1:0]];
-   if(icon){const c=canvas(300,150),g=c.getContext('2d');[0,1].forEach(k=>{const a=icon.anims[k]||icon.anims[0],r=Math.min(1,150/a.w,150/a.h);const t=canvas(a.w,a.h);a.draw(t.getContext('2d'),0,0,0);g.drawImage(t,0,0,a.w,a.h,k*150+(150-a.w*r)/2,(150-a.h*r)/2,a.w*r,a.h*r)});m.file(`images/icons/icon-${id}.png`,await png(c))}
-   m.file(`characters/${id}.json`,JSON.stringify({animations:list,image:'characters/'+id,scale:p.s,sing_duration:4,healthicon:icon?id:'face',position:[0,0],camera_position:opts.cp?.[role]||[0,0],flip_x:role=='boyfriend',no_antialiasing:!sp.aa,healthbar_colors:role=='dad'?[175,0,50]:[49,176,209],vocals_file:''},null,1));
-   chars[role]={id,x:p.x,y:p.y};
+   chars[role]=await makeChar(o,role,song+'-'+sp.id+(role=='girlfriend'?'-gf':''),[0,0]);
+  }else if(member[i]){
+   tags[i]=member[i];alts.push(i);continue;
   }else{
    tag='o'+i;const path=song+'/'+sp.id,anim=sp.anims.length>1||a0.num>1;
    if(anim){await atlas(sp,'images/'+path,k=>'a'+k+'_');setup.push(`makeAnimatedLuaSprite('${tag}','${path}',${p.x},${p.y})`);
@@ -409,14 +472,19 @@ async function convert(file,song,title,opts={}){
    setup.push(`addLuaSprite('${tag}',${!first})`);
    if(o.fixed&&!o.aboveHUD)setup.push(`setObjectOrder('${tag}',getObjectOrder('comboGroup'))`);
   }
-  tags[i]=tag;setup.push(`setProperty('${tag}.alpha',${o.opacity})`,`setProperty('${tag}.visible',${o.visible})`);
+  tags[i]=tag;if(!member[i])setup.push(`setProperty('${tag}.alpha',${o.opacity})`,`setProperty('${tag}.visible',${o.visible})`);
  }
+ // Los relevos se crean al final para conocer la posición del personaje principal
+ const altId={};
+ for(const i of alts){const role=member[i],o=scene.objects[i],p=place(o,o.transform[0]),base=chars[role];
+  altId[i]=(await makeChar(o,role,`${song}-${sprites[o.spr].id}-${role}${i}`,[+(p.x-base.x).toFixed(2),+(p.y-base.y).toFixed(2)])).id}
+ for(const role in groups)altId[groups[role][0]]=chars[role].id;
  log('Convirtiendo eventos y notas...');
  const line=[],focus=[];let skipped=0,okEv=0;const camUse={};
- for(const e of [...ev.events].sort((a,b)=>a.time-b.time)){
+ for(const e of evs){
   const run=(a,depth)=>{const p=a.props,ms=Math.round(e.time*1000),d=(p.transitionTime||0)*(p.transitionTimeUnit=='beats'?60/bpm:1);
    const ease={cubic:'cubeInOut',quad:'quadInOut',sine:'sineInOut'}[p.easingType]||'linear',tag=tags[p.object];
-   const push=(...v)=>{if(v.some(x=>typeof x=='number'&&!Number.isFinite(x))){warn.add('Valor inválido en '+a.type+' (omitido)');skipped++;return}line.push([ms,...v]);okEv++};
+   const push=(...v)=>{if(v.some(x=>typeof x=='number'&&!Number.isFinite(x))){warn.add('Valor inválido en '+a.type+' (omitido)');skipped++;return}const x=[ms,...v];x.obj=p.object;line.push(x);okEv++};
    if(p.object!=null&&/^Object/.test(a.type)&&!scene.objects[p.object]){warn.add('Evento con objeto inexistente #'+p.object+' (omitido)');skipped++;return}
    switch(a.type){
     case'RunActionPack':if(depth<8)ev.action_packs[p.actionPack]?.actions.forEach(x=>run(x,depth+1));break;
@@ -432,6 +500,48 @@ async function convert(file,song,title,opts={}){
     case'ObjectPositionSet':{const o=scene.objects[p.object],t=o?.transform[p.transform];if(t){const n=place(o,t);push('pos',tag,n.x,n.y,n.s,n.sy,d,ease)}else{warn.add('ObjectPositionSet sin transformación (omitido)');skipped++}break}
     default:warn.add(a.type)}};
   e.actions.forEach(a=>run(a,0));
+ }
+ if(swapOn){
+  // Los eventos sobre personajes con relevo: visibilidad la gestiona cambios.lua; animación y posición solo del activo
+  for(let k=line.length-1;k>=0;k--){const x=line[k],role=member[x.obj];if(!role)continue;
+   if(x[1]=='vis'||x[1]=='alpha'||groups[role].at(x[0])!=x.obj)line.splice(k,1)}
+  const out=[],pre=new Set(),stageAt=new Map();
+  for(const role in groups)for(const i of groups[role])pre.add(`addCharacterToList('${altId[i]}','${role=='boyfriend'?'bf':role=='dad'?'dad':'gf'}')`);
+  for(const w of swaps){
+   if(w.i!=null){out.push([w.ms,'char',w.role,altId[w.i]]);log(` ${w.time.toFixed(2)}s · cambia ${w.role=='boyfriend'?'jugador':w.role=='dad'?'oponente':'GF'} → ${scene.objects[w.i].spr}`)}
+   else out.push([w.ms,'hide',w.role,w.hide])}
+  // Stage: objetos del escenario que aparecen o desaparecen
+  const state={};
+  for(const x of line){const[ms,k,tag,val]=x;if((k!='vis'&&k!='alpha')||!scene.objects[x.obj]||tag!='o'+x.obj)continue;
+   const o=scene.objects[x.obj],s=state[tag]??={v:!!o.visible,a:+o.opacity},before=s.v&&s.a>0;
+   if(k=='vis')s.v=!!val;else s.a=+val;
+   if((s.v&&s.a>0)!=before){if(!stageAt.has(ms))stageAt.set(ms,[]);stageAt.get(ms).push((before?'-':'+')+o.spr)}
+   // Si el apartado 5 o 6 está activo, ellos ya lo aplican
+   if(!luaEv&&!json)out.push([...x])}
+  for(const[ms,c] of stageAt)log(` ${(ms/1000).toFixed(2)}s · cambia el stage: ${c.join(' ')}`);
+  log(`Detectados: ${swaps.filter(w=>w.i!=null).length} cambios de personaje y ${stageAt.size} de stage.`);
+  if(out.length){out.sort((a,b)=>a[0]-b[0]);
+   m.file(`data/${song}/cambios.lua`,`-- Cambios de stage y personaje
+local i=1
+local ev={
+${out.map(x=>'{'+x.map(q).join(',')+'}').join(',\n')}
+}
+function onCreatePost()
+ ${[...pre].join('\n ')}
+end
+local function run(e)
+ local k,a,b,c,d=e[2],e[3],e[4],e[5],e[6]
+ if k=='char' then triggerEvent('Change Character',a,b)
+ elseif k=='hide' then setProperty(a..'.visible',not b)
+ elseif k=='vis' then setProperty(a..'.visible',b)
+ elseif k=='alpha' then if c>0 then startTween(a..'al',a,{alpha=b},c,{ease=d}) else setProperty(a..'.alpha',b) end
+ end
+end
+function onUpdatePost()
+ local t=getSongPosition()
+ while ev[i] and ev[i][1]<=t do run(ev[i]) i=i+1 end
+end
+`)}
  }
  if(luaEv||json){
   log(`Cámaras del mod (${cams.length}):`);
